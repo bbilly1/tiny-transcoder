@@ -3,6 +3,7 @@ WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+ARG VITE_VERSION=local
 RUN npm run build
 
 FROM python:3.14.10-slim-trixie

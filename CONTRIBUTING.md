@@ -51,4 +51,4 @@ Open [localhost:8080](http://localhost:8080). Docker builds the frontend with Vi
 
 ## Releases
 
-GitHub Actions runs the same checks and builds the container on pull requests. A push to `master` publishes `ghcr.io/bbilly1/tiny-transcoder:unstable`. To release, publish a GitHub release for a Docker-compatible version tag such as `v0.2.0`. That build publishes the exact tag, `latest` and `unstable` for Linux AMD64 and ARM64. Pushing a tag alone does not publish an image.
+GitHub Actions runs the same checks and builds the container on pull requests. A push to `master` publishes `ghcr.io/bbilly1/tiny-transcoder:unstable`. To release, publish a GitHub release for a Docker-compatible version tag such as `v0.2.0`. Release builds publish the exact tag and `unstable` for Linux AMD64 and ARM64. Only stable releases also update `latest`. Publishing runs queue up so they cannot write shared tags concurrently. The footer displays the release tag or the short commit ID for unstable builds. Pushing a tag alone does not publish an image.

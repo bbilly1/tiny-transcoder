@@ -7,6 +7,11 @@ on:
   release:
     types: [published]
 
+# Publish in sequence, including checks, so a slow build cannot overtake a release.
+concurrency:
+  group: tiny-transcoder-${{ github.event_name == 'pull_request' && github.run_id || 'publish' }}
+  queue: max
+
 permissions:
   contents: read
 
@@ -47,17 +52,26 @@ jobs:
         id: image
         env:
           RELEASE: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           tags="$image:unstable"
+          version="unstable-${GITHUB_SHA:0:7}"
           if [[ "$GITHUB_EVENT_NAME" == release ]]; then
             [[ "$RELEASE" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]
-            tags="$tags,$image:$RELEASE,$image:latest"
+            [[ "$RELEASE" != latest && "$RELEASE" != unstable ]]
+            version="$RELEASE"
+            tags="$tags,$image:$RELEASE"
+            if [[ "$PRERELEASE" != true ]]; then
+              tags="$tags,$image:latest"
+            fi
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: VITE_VERSION=${{ steps.image.outputs.version }}
           platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.image.outputs.tags }}

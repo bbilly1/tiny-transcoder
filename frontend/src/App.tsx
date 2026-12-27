@@ -60,7 +60,7 @@ export default function App() {
         </fieldset>
       </main>
       <footer className="bg-olive p-4 text-center text-sm">
-        © Tiny Transcoder |{" "}
+        © Tiny Transcoder – {import.meta.env.VITE_VERSION || "dev"} |{" "}
         <a
           className="underline"
           href="https://github.com/bbilly1/tiny-transcoder"
