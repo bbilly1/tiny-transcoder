@@ -28,9 +28,12 @@ VIDEO_EXTENSIONS = {
 
 
 def media_path(path: str) -> Path:
-    resolved = (config.MEDIA / path).resolve(strict=True)
+    candidate = config.MEDIA / path
+    resolved = candidate.resolve(strict=True)
     if not resolved.is_relative_to(config.MEDIA):
         raise ValueError("Path must be inside the media directory")
+    if resolved != candidate:
+        raise ValueError("Use a direct path without symlinks or '..'")
     return resolved
 
 

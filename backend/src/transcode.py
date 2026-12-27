@@ -100,7 +100,7 @@ class Transcode:
             return await install(source, output, staged, original, self.cancelled)
 
     async def encode(self, source: Path, output: Path) -> None:
-        with tempfile.TemporaryFile() as errors:
+        with tempfile.TemporaryFile(dir=output.parent) as errors:
             process = await asyncio.create_subprocess_exec(
                 *command(source, output),
                 stdout=asyncio.subprocess.PIPE,

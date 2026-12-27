@@ -51,6 +51,8 @@ def test_folder_skips_artwork_and_subfolders(source):
     (video.parent / "extras").mkdir()
     (video.parent / "alias.mp4").symlink_to(video)
     assert [i.path for i in asyncio.run(inspect_media("."))] == [str(video)]
+    with pytest.raises(ValueError, match="symlink"):
+        asyncio.run(inspect_media("alias.mp4"))
     assert asyncio.run(inspect_media("poster.jpg"))[0].path == str(poster)
 
 
@@ -92,19 +94,18 @@ def test_failure_and_collision_leave_files_alone(source, monkeypatch):
 def test_cancel_during_cross_mount_copy(source, monkeypatch):
     original = source.read_bytes()
     output = source.parent / "cache.mkv"
-    output.write_bytes(b"new")
+    output.write_bytes(b"x" * (4 * 1024 * 1024 + 1))
     cancelled = asyncio.Event()
 
     def cross_mount(self, target):
-        cancelled.set()
         raise OSError(errno.EXDEV, "Different mount")
 
     monkeypatch.setattr(Path, "replace", cross_mount)
-    with (
-        workspace(source.parent / "staging") as staged,
-        pytest.raises(InterruptedError),
-    ):
-        asyncio.run(install(source, output, staged, source.stat(), cancelled))
+    with workspace(source.parent / "staging") as staged:
+        monkeypatch.setattr(cancelled, "is_set", lambda: staged.stat().st_size > 0)
+        with pytest.raises(InterruptedError):
+            asyncio.run(install(source, output, staged, source.stat(), cancelled))
+        assert 0 < staged.stat().st_size < output.stat().st_size
     assert source.read_bytes() == original
     assert set(source.parent.iterdir()) == {source, output}
 
