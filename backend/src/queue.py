@@ -34,6 +34,25 @@ def claim(item_id: int | None) -> Task | None:
         return item
 
 
+async def process_item(item: Task, job: Transcode) -> None:
+    dest = str(Path(item.path).with_suffix(".mkv"))
+    try:
+        if item.path != dest:
+            with Session(engine) as db:
+                if db.exec(select(Task).where(Task.path == dest)).first():
+                    raise ValueError("Output already in queue")
+        item.output_size = await job.run(item.path)
+        item.state = State.completed
+        item.path = dest
+    except Exception as exc:
+        item.state = State.failed
+        item.error = "Transcode interrupted" if job.cancelled.is_set() else str(exc)
+    item.finished = now()
+    with Session(engine) as db:
+        db.add(item)
+        db.commit()
+
+
 class Runner:
     """Claim synchronously before yielding to other requests."""
 
@@ -57,23 +76,7 @@ class Runner:
     async def run(self, item: Task) -> None:
         try:
             while self.current:
-                try:
-                    dest = str(Path(item.path).with_suffix(".mkv"))
-                    if item.path != dest:
-                        with Session(engine) as db:
-                            if db.exec(select(Task).where(Task.path == dest)).first():
-                                raise ValueError("Output already in queue")
-                    item.output_size = await self.current.run(item.path)
-                    item.state = State.completed
-                    item.path = dest
-                except Exception as exc:
-                    item.state = State.failed
-                    item.error = str(exc)
-                item.finished = now()
-                with Session(engine) as db:
-                    db.add(item)
-                    db.commit()
-
+                await process_item(item, self.current)
                 following = claim(None) if self.continuous else None
                 if not following:
                     break

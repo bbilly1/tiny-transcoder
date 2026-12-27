@@ -28,7 +28,7 @@ app.include_router(router)
 
 if DIST.is_dir():
 
-    @app.get("/", include_in_schema=False)
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
 

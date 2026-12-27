@@ -1,7 +1,6 @@
 import asyncio
 import errno
 import os
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -59,14 +58,19 @@ def check_destination(source: Path) -> Path:
     return dest
 
 
-def stage(output: Path, staged: Path) -> None:
+def stage(output: Path, staged: Path, cancelled: asyncio.Event) -> None:
     try:
         output.replace(staged)
+        return
     except OSError as exc:
         if exc.errno != errno.EXDEV:
             raise
-        # Separate Docker mounts often cannot be renamed across.
-        shutil.copyfile(output, staged)
+    # Separate Docker mounts often cannot be renamed across.
+    with output.open("rb") as src, staged.open("xb") as target:
+        while chunk := src.read(4 * 1024 * 1024):
+            if cancelled.is_set():
+                raise InterruptedError("Cancelled")
+            target.write(chunk)
 
 
 async def install(
@@ -79,7 +83,7 @@ async def install(
     # Publish only a complete file on the destination filesystem.
     with tempfile.TemporaryDirectory(dir=source.parent, prefix=".tiny-") as folder:
         staged = Path(folder) / "output.mkv"
-        await asyncio.to_thread(stage, output, staged)
+        await asyncio.to_thread(stage, output, staged, cancelled)
         if cancelled.is_set():
             raise InterruptedError("Cancelled")
         current = source.lstat()
@@ -89,6 +93,8 @@ async def install(
             or media_path(str(source)) != source
         ):
             raise ValueError("Source changed during transcode")
+        if os.geteuid() == 0:
+            os.chown(staged, original.st_uid, original.st_gid)
         staged.chmod(original.st_mode & 0o777)
         if dest == source:
             staged.replace(source)

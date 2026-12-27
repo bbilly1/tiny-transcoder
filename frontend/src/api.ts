@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface Item {
   id: number;
@@ -38,32 +38,33 @@ export function useQueue() {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-
-  const refresh = useCallback(async () => {
-    pending.current?.abort();
-    const controller = new AbortController();
-    pending.current = controller;
-    try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error();
-      const data: Queue = await response.json();
-      setQueue({ ...data, receivedAt: Date.now() });
-      setOffline(false);
-    } catch {
-      if (!controller.signal.aborted) setOffline(true);
-    }
-  }, []);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const initial = window.setTimeout(refresh, 0);
-    const timer = window.setInterval(refresh, 3000);
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number;
+
+    async function poll() {
+      try {
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error();
+        const data: Queue = await response.json();
+        setQueue({ ...data, receivedAt: Date.now() });
+        setOffline(false);
+      } catch {
+        if (!signal.aborted) setOffline(true);
+      } finally {
+        if (!signal.aborted) timer = window.setTimeout(poll, 3000);
+      }
+    }
+
+    void poll();
     return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(initial);
-      pending.current?.abort();
+      controller.abort();
+      window.clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [revision]);
 
   const update: Update = async (path, method, body) => {
     setBusy(true);
@@ -83,7 +84,7 @@ export function useQueue() {
       setError("Queue update failed");
       return false;
     } finally {
-      await refresh();
+      setRevision((value) => value + 1);
       setBusy(false);
     }
   };

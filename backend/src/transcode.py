@@ -52,7 +52,10 @@ def command(source: Path, output: Path) -> list[str]:
 
 async def stop(process: asyncio.subprocess.Process) -> None:
     if process.returncode is None:
-        process.terminate()
+        try:
+            process.terminate()
+        except ProcessLookupError:
+            return
         try:
             await asyncio.wait_for(process.wait(), timeout=5)
         except TimeoutError:
@@ -80,6 +83,8 @@ class Transcode:
         with tempfile.TemporaryDirectory(dir=config.CACHE, prefix="tiny-") as folder:
             output = Path(folder) / "output.mkv"
             await self.encode(source, output)
+            if self.cancelled.is_set():
+                raise InterruptedError("Cancelled")
             return await install(source, output, original, self.cancelled)
 
     async def encode(self, source: Path, output: Path) -> None:
