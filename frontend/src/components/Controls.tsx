@@ -1,0 +1,125 @@
+import { useState } from "react";
+import type { Item, Update } from "../api";
+import add from "../img/tt-icon-add.svg";
+import play from "../img/tt-icon-play.svg";
+import remove from "../img/tt-icon-delete.svg";
+
+function Icon({
+  label,
+  icon,
+  expanded,
+  onClick,
+}: {
+  label: string;
+  icon: string;
+  expanded?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="size-12"
+      title={label}
+      aria-label={label}
+      aria-expanded={expanded}
+      onClick={onClick}
+    >
+      <span
+        className={`block size-full mask-contain mask-center mask-no-repeat hover:bg-sage ${expanded ? "bg-sage" : "bg-olive"}`}
+        style={{ maskImage: `url("${icon}")` }}
+      />
+    </button>
+  );
+}
+
+export function Controls({
+  items,
+  running,
+  update,
+}: {
+  items: Item[];
+  running: boolean;
+  update: Update;
+}) {
+  const [panel, setPanel] = useState<"add" | "delete" | null>(null);
+  const [path, setPath] = useState("");
+  const [filter, setFilter] = useState("all");
+
+  return (
+    <>
+      <div className="flex justify-center sm:justify-start">
+        <Icon
+          label="Add to queue"
+          icon={add}
+          expanded={panel === "add"}
+          onClick={() => setPanel(panel === "add" ? null : "add")}
+        />
+        {!running && items.some((item) => item.state === "pending") && (
+          <Icon
+            label="Start queue"
+            icon={play}
+            onClick={() => update("/start", "POST")}
+          />
+        )}
+        {items.length > 0 && (
+          <Icon
+            label="Delete queue"
+            icon={remove}
+            expanded={panel === "delete"}
+            onClick={() => setPanel(panel === "delete" ? null : "delete")}
+          />
+        )}
+      </div>
+      {panel === "add" && (
+        <form
+          className="mt-4 flex max-w-2xl gap-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (await update("", "POST", { path })) setPath("");
+          }}
+        >
+          <input
+            className="min-w-0 flex-1 border border-olive bg-panel p-3 placeholder:text-white/80"
+            aria-label="File or folder path"
+            placeholder="Path to folder or file…"
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            required
+          />
+          <button className="btn">Add</button>
+        </form>
+      )}
+      {panel === "delete" && items.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <select
+            className="bg-panel p-2"
+            aria-label="Items to delete"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            {["all", "pending", "paused", "completed", "failed"].map(
+              (state) => (
+                <option key={state}>{state}</option>
+              ),
+            )}
+          </select>
+          <button
+            className="btn danger"
+            onClick={async () => {
+              if (
+                await update(
+                  filter === "all" ? "" : "?state=" + filter,
+                  "DELETE",
+                )
+              )
+                setPanel(null);
+            }}
+          >
+            {running && filter === "all"
+              ? "Stop and delete all"
+              : "Delete " + filter}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: DejaVu;
+  src: url("./font/DejaVuSansMono-webfont.woff");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: DejaVu;
+  font-weight: bold;
+  src: url("./font/DejaVuSansMono-Bold-webfont.woff");
+  font-display: swap;
+}
+
+@theme {
+  --font-mono: DejaVu, monospace;
+  --color-charcoal: #414042;
+  --color-panel: #555;
+  --color-olive: #6b8f42;
+  --color-sage: #aaba87;
+  --color-signal: #ff827d;
+}
+
+@layer base {
+  body {
+    @apply bg-charcoal font-mono text-white;
+  }
+  #root {
+    @apply flex min-h-dvh flex-col;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-default disabled:opacity-50;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    @apply outline-2 outline-offset-4 outline-sage;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply bg-olive px-3 py-2 text-sm font-bold text-white hover:bg-sage hover:text-charcoal;
+  }
+  .danger {
+    @apply bg-red-800 hover:bg-red-700 hover:text-white;
+  }
+}

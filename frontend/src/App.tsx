@@ -1,0 +1,75 @@
+import { useQueue } from "./api";
+import { Controls } from "./components/Controls";
+import { ProgressBar } from "./components/ProgressBar";
+import { QueueItem } from "./components/QueueItem";
+import banner from "./img/tt-banner.png";
+
+export default function App() {
+  const { queue, busy, error, update } = useQueue();
+  const items = queue?.items ?? [];
+  const active = items.find((item) => item.state === "transcoding");
+  return (
+    <>
+      <main className="mx-[4%] my-6 flex-1">
+        <header className="mb-6">
+          <a href="/">
+            <img
+              className="mx-auto w-full max-w-100"
+              src={banner}
+              alt="Tiny Transcoder"
+            />
+          </a>
+        </header>
+        {active && queue?.progress && (
+          <ProgressBar
+            item={active}
+            progress={queue.progress}
+            receivedAt={queue.receivedAt}
+          />
+        )}
+        <h1 className="mb-3 text-center text-4xl font-bold sm:text-left">
+          Queue
+        </h1>
+        <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
+          <Controls items={items} running={!!active} update={update} />
+          {error && (
+            <p role="alert" className="mt-4 text-signal wrap-anywhere">
+              {error}
+            </p>
+          )}
+          {queue && !items.length && (
+            <p className="mt-6 text-center text-signal sm:text-left">
+              Queue empty
+            </p>
+          )}
+          <div className="mt-4 grid gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">
+            {items.map((item) => (
+              <QueueItem
+                key={item.id}
+                item={item}
+                running={!!active}
+                update={update}
+              />
+            ))}
+          </div>
+        </fieldset>
+      </main>
+      <footer className="bg-olive p-4 text-center text-sm">
+        © Tiny Transcoder |{" "}
+        <a
+          className="underline"
+          href="https://github.com/bbilly1/tiny-transcoder"
+        >
+          GitHub
+        </a>{" "}
+        |{" "}
+        <a
+          className="underline"
+          href="https://github.com/bbilly1/tiny-transcoder/pkgs/container/tiny-transcoder"
+        >
+          GHCR
+        </a>
+      </footer>
+    </>
+  );
+}
