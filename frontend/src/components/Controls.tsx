@@ -105,13 +105,7 @@ export function Controls({
           <button
             className="btn danger"
             onClick={async () => {
-              if (
-                await update(
-                  filter === "all" ? "" : "?state=" + filter,
-                  "DELETE",
-                )
-              )
-                setPanel(null);
+              if (await update("?state=" + filter, "DELETE")) setPanel(null);
             }}
           >
             {running && filter === "all"

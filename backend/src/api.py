@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
 from .database import State, Task, engine
 from .media import inspect_media
@@ -12,6 +12,13 @@ from .transcode import Progress
 
 router = APIRouter(prefix="/api")
 runner = Runner()
+DISPLAY_ORDER = (
+    State.transcoding,
+    State.pending,
+    State.paused,
+    State.failed,
+    State.completed,
+)
 
 
 class Add(BaseModel):
@@ -31,15 +38,8 @@ class QueueView(BaseModel):
 async def snapshot() -> QueueView:
     with Session(engine) as db:
         items = db.exec(select(Task).order_by(col(Task.id))).all()
-        order = [
-            State.transcoding,
-            State.pending,
-            State.paused,
-            State.failed,
-            State.completed,
-        ]
         return QueueView(
-            items=sorted(items, key=lambda item: order.index(item.state)),
+            items=sorted(items, key=lambda item: DISPLAY_ORDER.index(item.state)),
             progress=runner.current.progress if runner.current else None,
         )
 
@@ -62,6 +62,8 @@ def start(item_id: int | None = None) -> None:
     try:
         if not runner.start(item_id):
             raise HTTPException(409, "No runnable item")
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -75,13 +77,13 @@ async def run_queue() -> None:
 @router.post("/queue/{item_id}", status_code=204)
 async def interact(item_id: int, body: Action) -> None:
     async with runner.lock:
+        if body.action == "run":
+            start(item_id)
+            return
         with Session(engine) as db:
             item = db.get(Task, item_id)
             if not item:
                 raise HTTPException(404, "Item not found")
-            if body.action == "run":
-                start(item_id)
-                return
             if body.action == "pause" and item.state == State.pending:
                 item.state = State.paused
             elif body.action == "resume" and item.state == State.paused:
@@ -111,15 +113,14 @@ async def delete_item(item_id: int) -> None:
 
 @router.delete("/queue", status_code=204)
 async def clear(
-    state: Literal["pending", "paused", "completed", "failed"] | None = None,
+    state: Literal["pending", "paused", "completed", "failed", "all"],
 ) -> None:
     async with runner.lock:
-        if state is None:
+        query = delete(Task)
+        if state == "all":
             await runner.stop()
+        else:
+            query = query.where(col(Task.state) == state)
         with Session(engine) as db:
-            query = select(Task)
-            if state:
-                query = query.where(Task.state == state)
-            for item in db.exec(query):
-                db.delete(item)
+            db.exec(query)
             db.commit()

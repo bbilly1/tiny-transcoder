@@ -34,3 +34,30 @@ def test_runner_is_exclusive_and_stops_before_next_item(monkeypatch):
     asyncio.run(run())
     with Session(engine) as db:
         assert list(db.exec(select(Task.state))) == [State.failed, State.pending]
+
+
+def test_clear_requires_explicit_scope(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from src import api
+
+    engine = create_engine(f"sqlite:///{tmp_path}/queue.db")
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(api, "engine", engine)
+    with Session(engine) as db:
+        for state in (State.pending, State.completed):
+            db.add(Task(path=f"{state}.mkv", size=1, duration=1, state=state))
+        db.commit()
+
+    app = FastAPI()
+    app.include_router(api.router)
+    with TestClient(app) as client:
+        url = "/api/queue"
+        for query in ("", "?filter=completed", "?state=unknown"):
+            assert client.delete(url + query).status_code == 422
+        assert len(client.get(url).json()["items"]) == 2
+        assert client.delete(url + "?state=completed").status_code == 204
+        assert [i["state"] for i in client.get(url).json()["items"]] == ["pending"]
+        assert client.delete(url + "?state=all").status_code == 204
+        assert client.get(url).json()["items"] == []

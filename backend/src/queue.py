@@ -25,6 +25,8 @@ def claim(item_id: int | None) -> Task | None:
             item = db.exec(query.limit(1)).first()
         else:
             item = db.get(Task, item_id)
+            if not item:
+                raise LookupError("Item not found")
         if not item or item.state in (State.completed, State.transcoding):
             return None
         item.state = State.transcoding
