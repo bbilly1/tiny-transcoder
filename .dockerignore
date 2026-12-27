@@ -1,1 +1,11 @@
-**/queue.db
+*
+!backend/
+!frontend/
+!entrypoint.sh
+**/node_modules
+**/dist
+**/__pycache__
+**/.*cache
+**/*.db*
+**/.env*
+backend/tests

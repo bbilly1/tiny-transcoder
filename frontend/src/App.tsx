@@ -42,7 +42,7 @@ export default function App() {
               Queue empty
             </p>
           )}
-          <div className="mt-4 grid gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">
+          <div className="mt-4 grid gap-4 md:grid-cols-2 min-[68.75rem]:grid-cols-3">
             {items.map((item) => (
               <QueueItem
                 key={item.id}
