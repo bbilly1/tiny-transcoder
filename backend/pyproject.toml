@@ -1,0 +1,23 @@
+[dependency-groups]
+runtime = [
+    "alembic==1.20.1",
+    "fastapi==0.168.5",
+    "sqlmodel==0.0.53",
+    "uvicorn==0.58.0",
+]
+
+dev = [
+    "codespell==2.4.3",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "ty==1.5.0",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C90"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py314"
