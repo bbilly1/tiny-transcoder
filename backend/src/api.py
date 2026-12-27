@@ -1,3 +1,4 @@
+import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -12,6 +13,7 @@ from .transcode import Progress
 
 router = APIRouter(prefix="/api")
 runner = Runner()
+import_lock = asyncio.Lock()
 DISPLAY_ORDER = (
     State.transcoding,
     State.pending,
@@ -47,10 +49,11 @@ async def snapshot() -> QueueView:
 @router.post("/queue", status_code=201)
 async def add(body: Add) -> dict[str, int]:
     try:
-        items = await inspect_media(body.path)
-        with Session(engine) as db:
-            db.add_all(items)
-            db.commit()
+        async with import_lock:
+            items = await inspect_media(body.path)
+            with Session(engine) as db:
+                db.add_all(items)
+                db.commit()
     except (ValueError, OSError) as exc:
         raise HTTPException(400, str(exc)) from exc
     except IntegrityError as exc:
@@ -117,7 +120,9 @@ async def delete_item(item_id: int) -> None:
 async def clear(
     state: Literal["pending", "paused", "completed", "failed", "all"],
 ) -> None:
-    async with runner.lock:
+    if import_lock.locked():
+        raise HTTPException(409, "Wait for the current import or clear to finish")
+    async with import_lock, runner.lock:
         query = delete(Task)
         if state == "all":
             await runner.stop()

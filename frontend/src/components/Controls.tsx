@@ -8,11 +8,13 @@ function Icon({
   label,
   icon,
   expanded,
+  disabled,
   onClick,
 }: {
   label: string;
   icon: string;
   expanded?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -21,6 +23,7 @@ function Icon({
       title={label}
       aria-label={label}
       aria-expanded={expanded}
+      disabled={disabled}
       onClick={onClick}
     >
       <span
@@ -33,17 +36,16 @@ function Icon({
 
 export function Controls({
   items,
-  adding,
   running,
   update,
 }: {
   items: Item[];
-  adding: boolean;
   running: boolean;
   update: Update;
 }) {
   const [panel, setPanel] = useState<"add" | "delete" | null>(null);
   const [path, setPath] = useState("");
+  const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState("all");
 
   return (
@@ -66,6 +68,7 @@ export function Controls({
           <Icon
             label="Delete queue"
             icon={remove}
+            disabled={adding}
             expanded={panel === "delete"}
             onClick={() => setPanel(panel === "delete" ? null : "delete")}
           />
@@ -76,7 +79,9 @@ export function Controls({
           className="mt-4 flex max-w-2xl gap-2"
           onSubmit={async (event) => {
             event.preventDefault();
+            setAdding(true);
             if (await update("", "POST", { path })) setPath("");
+            setAdding(false);
           }}
         >
           <input

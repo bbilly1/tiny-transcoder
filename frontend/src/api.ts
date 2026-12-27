@@ -39,7 +39,6 @@ export function useQueue() {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [revision, refresh] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
@@ -76,8 +75,8 @@ export function useQueue() {
   }, [revision]);
 
   const update: Update = async (path, method, body) => {
-    const setPending = body && "path" in body ? setAdding : setBusy;
-    setPending(true);
+    const isAdd = method === "POST" && path === "";
+    if (!isAdd) setBusy(true);
     setError("");
     try {
       const response = await fetch(url + path, {
@@ -95,14 +94,13 @@ export function useQueue() {
       return false;
     } finally {
       refresh();
-      setPending(false);
+      if (!isAdd) setBusy(false);
     }
   };
 
   return {
     queue,
     busy,
-    adding,
     update,
     error: offline ? "Cannot reach the queue. Retrying…" : error,
   };
