@@ -1,114 +1,84 @@
 # Tiny Transcoder
 
-![screenshot](/assets/screenshot.png)
+Queue a few videos, run your FFmpeg settings on them one at a time, and watch the progress in your browser.
 
-## Core Functionality
-- Transcode media using ffmpeg
-- Optionally use hardware acceleration
-- Dynamic queue management
-- Progress monitor
-- Built with Flask/React
+![Tiny Transcoder queue](assets/screenshot.png)
 
-## Assumptions
-- This assumes that you already know the ffmpeg command you want to run on your collection. Maybe you want to reduce the CRF value, reduce bitrate or convert to x265.
-- This is not meant to be run on *all* your media files, pick and choose what makes sense. Depending on your input file and your ffmpeg configuration, your ffmpeg command may or may not compress your files or will even have a degrading effect.
-- This will default to *.mkv* format and will **overwrite** the original files you add to the queue. So when in doubt, test your configuration and run the transcode on a *copy* and not on the *original* file.
+**A successful transcode replaces the original, even when the result is larger.** Try your settings on a copy first. Tiny Transcoder assumes you've already checked the quality and selected the streams you want to keep.
 
-## Install
-This is a docker container. Configure your volumes and environment variables as described below, there are compose examples further down. Help with adding additional instructions.
+## Run with Docker Compose
 
-### Volumes
-- `/data`: Application data volume to store the queue database
-- `/media`: Root path for your media collection folder
-- `/cache`: Temporary path to store the file while transcoding, should be on the same drive as `/media`.
+Save this as `compose.yaml`, adjust the host paths and FFmpeg options, then run `docker compose up -d`. Open [localhost:8000](http://localhost:8000).
 
-### Environment Variables
-- `TT_FFMPEG`: JSON formatted Key Value config pairs to be passed to ffmpeg.
-- `TT_HWACCEL` (optional): Define method for hardware acceleration, e.g. `cuda`
-- `TT_PORT` (optional): Overwrite the default port `8000`.
-
-### Hardware acceleration
-Resources to enable GPU support for a docker container, adjust to your environment:
-- [Docker docs](https://docs.docker.com/compose/gpu-support/)
-- [Arch Wiki](https://wiki.archlinux.org/title/Docker#Run_GPU_accelerated_Docker_containers_with_NVIDIA_GPUs)
-
-### Compose Examples
-Contribute to add additional hardware configurations.
-
-<details>
-<summary>Basic without hardware support</summary>
-
-```yml
-version: '3.5'
-
+```yaml
 services:
   tiny-transcoder:
-    container_name: tiny-transcoder
+    image: ghcr.io/bbilly1/tiny-transcoder:latest
     restart: unless-stopped
-    image: bbilly1/tiny-transcoder
     volumes:
-      - /media/docker/tiny-transcoder:/data
-      - /media/mount/cache:/cache
-      - /media/mount:/media
+      - ./data:/data
+      - ./cache:/cache
+      - /path/to/videos:/media
     ports:
-      - 127.0.0.1:8000:8000
+      - "127.0.0.1:8000:8000"
     environment:
       TT_FFMPEG: '{"c:v": "libx265", "crf": 23, "preset": "slow", "vf": "scale=-1:1080"}'
 ```
 
-</details>
+The app has no authentication. Keep access limited to trusted users. Use one instance per queue.
 
-<details>
-<summary>CUDA Nvidia GPU</summary>
+### Storage
 
-```yml
-version: '3.5'
+| Mount | Use |
+| --- | --- |
+| `/data` | Persistent SQLite database |
+| `/media` | Writable root of your media collection |
+| `/cache` | Temporary FFmpeg output |
 
-services:
-  tiny-transcoder:
-    container_name: tiny-transcoder
-    restart: unless-stopped
-    image: bbilly1/tiny-transcoder
-    volumes:
-      - /media/docker/tiny-transcoder:/data
-      - /media/mount/cache:/cache
-      - /media/mount:/media
-    ports:
-      - 127.0.0.1:8000:8000
+Allow space for the output in both the cache and the source directory. When a rename between mounts is impossible, the app copies the complete result to the destination filesystem before replacing the source. Changing extensions uses a hard link within the destination directory to avoid overwriting a different file.
+
+### Configuration
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `TT_FFMPEG` | `{}` | JSON object of FFmpeg output options |
+| `TT_HWACCEL` | unset | Input hardware acceleration method, e.g. `cuda` |
+| `TT_PORT` | `8000` | Uvicorn port inside the container. Update the port mapping if you change it |
+| `TT_APP` | `/data` | Database directory |
+| `TT_CACHE` | `/cache` | Temporary output directory |
+| `TT_MEDIA` | `/media` | Media root, useful for local development |
+
+Write option names without the leading dash. The example above passes `-c:v libx265 -crf 23 -preset slow -vf scale=-1:1080` after the input. Use a JSON array to repeat an option, for example `"map": ["0:v", "0:a?"]`, or `null` for a flag such as `"an": null`.
+
+For NVIDIA hardware acceleration, configure [GPU access in Compose](https://docs.docker.com/compose/gpu-support/). Replace the service's environment block and add the device reservation below. Choose settings supported by your GPU and drivers.
+
+```yaml
     environment:
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: gpu,video
+      NVIDIA_DRIVER_CAPABILITIES: gpu,video,compute,utility
       TT_HWACCEL: cuda
-      TT_FFMPEG: '{"c:v": "hevc_nvenc", "crf": 23, "preset": "slow", "vf": "scale=-1:1080"}'
+      TT_FFMPEG: '{"c:v": "hevc_nvenc", "preset": "p5", "cq": 23}'
     deploy:
       resources:
-   	 reservations:
- 		 devices:
- 		 - driver: nvidia
-   		 capabilities:
-     		 - gpu
-     		 - video
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 ```
 
-</details>
+## Use the queue
 
-## Update
-The queue is meant to be transient, clear the queue regularly, keep your queue to a manageable size. There probably won't be a migration path for your database. Check the release notes if you have to clear your `queue.db`.
+1. Select **+** to add a file or folder. Enter a relative path such as `Films/clip.mp4` or its absolute path inside the container, `/media/Films/clip.mp4`. Folder imports probe the files directly in that directory in name order. A duplicate or unreadable file rejects the batch.
+2. Select **Play** to process pending items in order, or **Run** on one card to process only that file. **Pause** sets aside a pending item until you resume it. The progress bar refreshes every three seconds.
+3. A successful job replaces `clip.mp4` with `clip.mkv` or replaces an existing MKV in place. An unrelated `clip.mkv` blocks the conversion. Failed or interrupted jobs keep their original file. Check the error and use **Retry** when ready.
+4. Select **Delete** on a card or **×** to clear items by state or clear everything. Removing a running item cancels that transcode. Clearing the whole queue stops processing. Deleting a card leaves the media on disk.
 
-## Usage
+## Upgrading
 
-### Add to Queue
-Click on the *add* icon to open a form to add media files to your queue. Click on the add icon again, to hide the form.
+The first start creates `/data/tiny-transcoder.db` with Alembic. The former `queue.db` stays untouched and its records are not imported. Finish any old queue you still need before switching images.
 
-**Absolute/relative**: If you add an absolute path, make sure to prefix that with `/media`, as the path is absolute from *inside* the container. If you add a relative path that will be relative from the `/media` folder.
+Use `:latest` for a published release, its exact tag for a specific version, or `:unstable` for development builds. Images target Linux AMD64 and ARM64.
 
-**Folder/file**: You can add a folder to the queue to add all files of the folder. Make sure there are only media files in the folder. That is not recursive. Or add file by file.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development and release instructions.
 
-### Start Queue
-If you have any files in the queue, a *start* icon will show to start the queue. That will run the queue until there are no more pending items.
-
-### Delete Queue
-Click on the *delete* icon to show options to delete the queue. You can delete by state **pending**, **paused**, **completed**, or delete **all**. Click on the *delete* icon again to hide the options.
-
-## Credits
-This is very much inspired by the superior [Tdarr](https://github.com/HaveAGitGat/Tdarr/) project and is a less complex, less feature rich, *tiny* project to transcode your media.
+Inspired by [Tdarr](https://github.com/HaveAGitGat/Tdarr/).
