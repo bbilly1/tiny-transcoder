@@ -17,6 +17,7 @@ from .media import (
 
 @dataclass
 class Progress:
+    id: int
     seconds: float = 0
     fps: float = 0
     speed: float = 0
@@ -72,8 +73,10 @@ async def stop(process: asyncio.subprocess.Process) -> None:
 
 
 class Transcode:
-    def __init__(self) -> None:
-        self.progress = Progress()
+    def __init__(self, item: Task) -> None:
+        assert item.id is not None
+        self.item = item
+        self.progress = Progress(item.id)
         self.cancelled = asyncio.Event()
         self.process: asyncio.subprocess.Process | None = None
 
@@ -82,7 +85,8 @@ class Transcode:
         if self.process:
             await stop(self.process)
 
-    async def run(self, item: Task) -> int:
+    async def run(self) -> int:
+        item = self.item
         source = media_path(item.path)
         if str(source) != item.path or not source.is_file():
             raise ValueError("Source path changed")

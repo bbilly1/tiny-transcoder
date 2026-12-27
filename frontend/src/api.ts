@@ -14,6 +14,7 @@ export interface Item {
 }
 
 export interface Progress {
+  id: number;
   seconds: number;
   fps: number;
   speed: number;

@@ -7,7 +7,7 @@ import banner from "./img/tt-banner.png";
 export default function App() {
   const { queue, busy, adding, error, update } = useQueue();
   const items = queue?.items ?? [];
-  const active = items.find((item) => item.state === "transcoding");
+  const active = items.find((item) => item.id === queue?.progress?.id);
   return (
     <>
       <main className="mx-[4%] my-6 flex-1">

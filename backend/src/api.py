@@ -100,7 +100,9 @@ async def delete_item(item_id: int) -> None:
             item = db.get(Task, item_id)
             if not item:
                 raise HTTPException(404, "Item not found")
-            active = item.state == State.transcoding
+            active = (
+                runner.current is not None and runner.current.progress.id == item_id
+            )
             resume = active and runner.continuous
         if active:
             await runner.stop()

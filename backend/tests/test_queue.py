@@ -9,16 +9,22 @@ from src.media import work_dirs
 from src.transcode import Transcode
 
 
-def test_runner_is_exclusive_and_stops_before_next_item(monkeypatch):
+@pytest.fixture
+def queued_pair(tmp_path, monkeypatch):
     engine = create_engine("sqlite://")
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(queue, "engine", engine)
+    monkeypatch.setattr(config, "CACHE", tmp_path)
+    monkeypatch.setattr(config, "MEDIA", tmp_path)
     with Session(engine) as db:
-        for path in ["first.mkv", "second.mkv"]:
-            db.add(Task(path=path, size=1, mtime_ns=1, duration=1))
+        for name in ["first.mkv", "second.mkv"]:
+            db.add(Task(path=str(tmp_path / name), size=1, mtime_ns=1, duration=1))
         db.commit()
+    return engine
 
-    async def wait_for_stop(self, item):
+
+def test_runner_is_exclusive_and_stops_before_next_item(queued_pair, monkeypatch):
+    async def wait_for_stop(self):
         await self.cancelled.wait()
         raise InterruptedError("Cancelled")
 
@@ -33,8 +39,40 @@ def test_runner_is_exclusive_and_stops_before_next_item(monkeypatch):
         assert runner.current is None
 
     asyncio.run(run())
-    with Session(engine) as db:
+    with Session(queued_pair) as db:
         assert list(db.exec(select(Task.state))) == [State.failed, State.pending]
+
+
+def test_failed_completion_write_stops_queue_and_allows_restart(
+    queued_pair, monkeypatch
+):
+    with queued_pair.begin() as db:
+        db.exec_driver_sql("""
+            CREATE TRIGGER fail_result BEFORE UPDATE ON tasks
+            WHEN NEW.id = 1 AND NEW.state = 'completed'
+            BEGIN SELECT RAISE(ABORT, 'Cannot save result'); END
+        """)
+
+    async def encode(self):
+        return 1
+
+    monkeypatch.setattr(Transcode, "run", encode)
+
+    async def run():
+        runner = queue.Runner()
+        for item_id in (1, 2):
+            assert runner.start()
+            assert runner.current and runner.current.progress.id == item_id
+            assert runner.worker
+            await runner.worker
+            assert runner.current is None
+            with Session(queued_pair) as db:
+                assert db.get(Task, 1).state == State.failed
+                assert db.get(Task, 2).state == (
+                    State.pending if item_id == 1 else State.completed
+                )
+
+    asyncio.run(run())
 
 
 def test_clear_requires_explicit_scope(tmp_path, monkeypatch):
@@ -77,9 +115,9 @@ def test_restart_cleans_only_the_interrupted_jobs_files(tmp_path, monkeypatch):
     with Session(engine) as db:
         db.add(Task(path=str(source), mtime_ns=1, size=8, duration=1))
         db.commit()
-    item = queue.claim(None)
-    assert item
-    cache, staging = work_dirs(item)
+    job = queue.claim(None)
+    assert job
+    cache, staging = work_dirs(job.item)
     for folder in (cache, staging):
         folder.mkdir()
         (folder / "output.mkv").write_bytes(b"partial")

@@ -70,7 +70,7 @@ For NVIDIA hardware acceleration, configure [GPU access in Compose](https://docs
 
 1. Select **+** to add a file or folder. Enter a direct path without symlinks or `..`, such as `Films/clip.mp4` or `/media/Films/clip.mp4` inside the container. Folder imports skip subfolders and symlinks and probe only common video extensions in name order. Add other formats individually. A duplicate, unreadable video or probe timeout (30 seconds per file) rejects the batch.
 2. Select **Play** to process pending items in order, or **Run** on one card to process only that file. **Pause** sets aside a pending item until you resume it. The progress bar refreshes every three seconds.
-3. A successful job replaces `clip.mp4` with `clip.mkv` or replaces an existing MKV in place. An unrelated `clip.mkv` blocks the conversion. Failed or interrupted jobs keep their original file. Check the error and use **Retry** when ready. If the source size or modification time has changed since you queued it, inspect the file and add it again after removing the old entry.
+3. A successful job replaces `clip.mp4` with `clip.mkv` or replaces an existing MKV in place. An unrelated `clip.mkv` blocks the conversion. If FFmpeg fails, the original stays in place. If the queue was interrupted, check both paths before using **Retry**. The replacement may have finished before the database recorded it. If the source size or modification time has changed, remove the old entry and add the file again.
 4. Select **Delete** on a card or **×** to clear items by state or clear everything. Removing a running item cancels that transcode. Clearing the whole queue stops processing. Deleting a card leaves the media on disk.
 
 ## Upgrading

@@ -62,7 +62,7 @@ def test_changed_source_is_rejected_before_encoding(source):
     modified = source.stat().st_mtime_ns + 10_000_000_000
     os.utime(source, ns=(modified, modified))
     with pytest.raises(ValueError, match="Source changed"):
-        asyncio.run(Transcode().run(item))
+        asyncio.run(Transcode(item).run())
     assert source.read_bytes() == original
     assert list(source.parent.iterdir()) == [source]
 
@@ -70,8 +70,8 @@ def test_changed_source_is_rejected_before_encoding(source):
 def test_transcode_and_replace_twice(source):
     dest = source.with_suffix(".mkv")
     for path in [source, dest]:
-        job = Transcode()
-        size = asyncio.run(job.run(queued(path)))
+        job = Transcode(queued(path))
+        size = asyncio.run(job.run())
         assert size == dest.stat().st_size > 0
         assert job.progress.seconds > 0
         assert list(source.parent.iterdir()) == [dest]
@@ -81,12 +81,12 @@ def test_failure_and_collision_leave_files_alone(source, monkeypatch):
     original = source.read_bytes()
     monkeypatch.setattr(config, "OPTIONS", {"c:v": "no-such-codec"})
     with pytest.raises(ValueError, match="no-such-codec"):
-        asyncio.run(Transcode().run(queued(source)))
+        asyncio.run(Transcode(queued(source)).run())
     assert list(source.parent.iterdir()) == [source]
     dest = source.with_suffix(".mkv")
     dest.write_bytes(b"existing")
     with pytest.raises(FileExistsError):
-        asyncio.run(Transcode().run(queued(source)))
+        asyncio.run(Transcode(queued(source)).run())
     assert dest.read_bytes() == b"existing"
     assert source.read_bytes() == original
 

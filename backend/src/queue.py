@@ -1,6 +1,8 @@
 import asyncio
+import logging
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, col, select
 
 from .database import State, Task, engine, now
@@ -15,12 +17,12 @@ def recover() -> None:
                 for folder in work_dirs(item):
                     cleanup(folder)
             item.state = State.failed
-            item.error = "Interrupted by restart"
+            item.error = "Interrupted. Check the source and output before retrying."
             item.finished = now()
         db.commit()
 
 
-def claim(item_id: int | None) -> Task | None:
+def claim(item_id: int | None) -> Transcode | None:
     with Session(engine, expire_on_commit=False) as db:
         if item_id is None:
             query = (
@@ -37,17 +39,18 @@ def claim(item_id: int | None) -> Task | None:
         item.started = now()
         item.finished = item.error = None
         db.commit()
-        return item
+        return Transcode(item)
 
 
-async def process_item(item: Task, job: Transcode) -> None:
+async def process_item(job: Transcode) -> None:
+    item = job.item
     dest = str(Path(item.path).with_suffix(".mkv"))
     try:
         if item.path != dest:
             with Session(engine) as db:
                 if db.exec(select(Task).where(Task.path == dest)).first():
                     raise ValueError("Output already in queue")
-        item.output_size = await job.run(item)
+        item.output_size = await job.run()
         item.state = State.completed
         item.path = dest
     except Exception as exc:
@@ -71,23 +74,25 @@ class Runner:
     def start(self, item_id: int | None = None) -> bool:
         if self.worker:
             raise ValueError("Queue is already running")
-        item = claim(item_id)
-        if not item:
+        recover()
+        self.current = claim(item_id)
+        if not self.current:
             return False
         self.continuous = item_id is None
-        self.current = Transcode()
-        self.worker = asyncio.create_task(self.run(item))
+        self.worker = asyncio.create_task(self.run())
         return True
 
-    async def run(self, item: Task) -> None:
+    async def run(self) -> None:
         try:
             while self.current:
-                await process_item(item, self.current)
-                following = claim(None) if self.continuous else None
-                if not following:
-                    break
-                item = following
-                self.current = Transcode()
+                await process_item(self.current)
+                self.current = claim(None) if self.continuous else None
+        except Exception:
+            logging.exception("Queue worker stopped unexpectedly")
+            try:
+                recover()
+            except SQLAlchemyError:
+                logging.exception("Queue recovery failed. Will retry on next start.")
         finally:
             self.current = None
             self.worker = None
