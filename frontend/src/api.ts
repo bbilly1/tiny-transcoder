@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
 export interface Item {
   id: number;
@@ -38,7 +38,13 @@ export function useQueue() {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [revision, refresh] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,13 +56,15 @@ export function useQueue() {
         const response = await fetch(url, { signal });
         if (!response.ok) throw new Error();
         const data: Queue = await response.json();
+        if (signal.aborted) return;
         setQueue({ ...data, receivedAt: Date.now() });
         setOffline(false);
+        if (!data.progress) return;
       } catch {
-        if (!signal.aborted) setOffline(true);
-      } finally {
-        if (!signal.aborted) timer = window.setTimeout(poll, 3000);
+        if (signal.aborted) return;
+        setOffline(true);
       }
+      timer = window.setTimeout(poll, 3000);
     }
 
     void poll();
@@ -67,7 +75,8 @@ export function useQueue() {
   }, [revision]);
 
   const update: Update = async (path, method, body) => {
-    setBusy(true);
+    const setPending = body && "path" in body ? setAdding : setBusy;
+    setPending(true);
     setError("");
     try {
       const response = await fetch(url + path, {
@@ -84,14 +93,15 @@ export function useQueue() {
       setError("Queue update failed");
       return false;
     } finally {
-      setRevision((value) => value + 1);
-      setBusy(false);
+      refresh();
+      setPending(false);
     }
   };
 
   return {
     queue,
     busy,
+    adding,
     update,
     error: offline ? "Cannot reach the queue. Retrying…" : error,
   };

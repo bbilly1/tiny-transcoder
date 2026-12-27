@@ -33,10 +33,12 @@ function Icon({
 
 export function Controls({
   items,
+  adding,
   running,
   update,
 }: {
   items: Item[];
+  adding: boolean;
   running: boolean;
   update: Update;
 }) {
@@ -81,11 +83,14 @@ export function Controls({
             className="min-w-0 flex-1 border border-olive bg-panel p-3 placeholder:text-white/80"
             aria-label="File or folder path"
             placeholder="Path to folder or file…"
+            disabled={adding}
             value={path}
             onChange={(e) => setPath(e.target.value)}
             required
           />
-          <button className="btn">Add</button>
+          <button className="btn" disabled={adding}>
+            {adding ? "Adding…" : "Add"}
+          </button>
         </form>
       )}
       {panel === "delete" && items.length > 0 && (

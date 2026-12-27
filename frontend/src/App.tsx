@@ -5,7 +5,7 @@ import { QueueItem } from "./components/QueueItem";
 import banner from "./img/tt-banner.png";
 
 export default function App() {
-  const { queue, busy, error, update } = useQueue();
+  const { queue, busy, adding, error, update } = useQueue();
   const items = queue?.items ?? [];
   const active = items.find((item) => item.state === "transcoding");
   return (
@@ -31,7 +31,12 @@ export default function App() {
           Queue
         </h1>
         <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
-          <Controls items={items} running={!!active} update={update} />
+          <Controls
+            adding={adding}
+            items={items}
+            running={!!active}
+            update={update}
+          />
           {error && (
             <p role="alert" className="mt-4 text-signal wrap-anywhere">
               {error}
