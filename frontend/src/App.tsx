@@ -47,7 +47,7 @@ export default function App() {
               <QueueItem
                 key={item.id}
                 item={item}
-                running={!!active}
+                activeId={active?.id}
                 update={update}
               />
             ))}

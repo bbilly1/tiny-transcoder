@@ -8,15 +8,16 @@ const colors = {
   transcoding: "bg-panel border-white",
   completed: "border-sage",
   failed: "border-signal",
+  interrupted: "border-signal",
 };
 
 export function QueueItem({
   item,
-  running,
+  activeId,
   update,
 }: {
   item: Item;
-  running: boolean;
+  activeId: number | undefined;
   update: Update;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -25,10 +26,18 @@ export function QueueItem({
     item.output_size !== null && item.size
       ? 100 * (item.output_size / item.size - 1)
       : null;
-  const canRun = item.state !== "completed" && item.state !== "transcoding";
+  const state =
+    item.state === "transcoding" && item.id !== activeId
+      ? "interrupted"
+      : item.state;
+  const error =
+    state === "interrupted"
+      ? "Could not save the result. Check the source and output before retrying."
+      : item.error;
+  const canRun = state !== "completed" && state !== "transcoding";
   return (
     <article
-      className={`flex min-w-0 flex-col border-2 p-4 wrap-anywhere ${colors[item.state]}`}
+      className={`flex min-w-0 flex-col border-2 p-4 wrap-anywhere ${colors[state]}`}
     >
       <p className="text-sm">ID: {item.id}</p>
       <h2 className="mb-4 text-lg font-bold" title={item.path}>
@@ -51,7 +60,7 @@ export function QueueItem({
           </span>
         )}
       </p>
-      <p>State: {item.state}</p>
+      <p>State: {state}</p>
       <p>Added: {time(item.added)}</p>
       {item.started && (
         <p>
@@ -67,9 +76,7 @@ export function QueueItem({
           )}
         </p>
       )}
-      {item.error && (
-        <p className="text-signal whitespace-pre-wrap">{item.error}</p>
-      )}
+      {error && <p className="text-signal whitespace-pre-wrap">{error}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
         {confirm ? (
           <>
@@ -77,7 +84,7 @@ export function QueueItem({
               className="btn danger"
               onClick={() => update(path, "DELETE")}
             >
-              {item.state === "transcoding" ? "Stop and delete" : "Confirm"}
+              {state === "transcoding" ? "Stop and delete" : "Confirm"}
             </button>
             <button className="btn" onClick={() => setConfirm(false)}>
               Cancel
@@ -91,13 +98,15 @@ export function QueueItem({
             {canRun && (
               <button
                 className="btn"
-                disabled={running}
+                disabled={activeId !== undefined}
                 onClick={() => update(path, "POST", { action: "run" })}
               >
-                {item.state === "failed" ? "Retry" : "Run"}
+                {state === "failed" || state === "interrupted"
+                  ? "Retry"
+                  : "Run"}
               </button>
             )}
-            {item.state === "pending" && (
+            {state === "pending" && (
               <button
                 className="btn"
                 onClick={() => update(path, "POST", { action: "pause" })}
@@ -105,7 +114,7 @@ export function QueueItem({
                 Pause
               </button>
             )}
-            {item.state === "paused" && (
+            {state === "paused" && (
               <button
                 className="btn"
                 onClick={() => update(path, "POST", { action: "resume" })}
