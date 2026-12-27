@@ -75,7 +75,7 @@ For NVIDIA hardware acceleration, configure [GPU access in Compose](https://docs
 
 ## Upgrading
 
-The first start creates `/data/tiny-transcoder.db` with Alembic. The former `queue.db` stays untouched and its records are not imported. If you used a development build before source timestamps were recorded, remove and re-add unverified items before processing. Finish any old queue you still need before switching images.
+The first start creates `/data/tiny-transcoder.db` with Alembic. The former `queue.db` stays untouched and its records are not imported. Finish any old queue you still need before switching images.
 
 Use `:latest` for a stable release, its exact tag for a specific version, or `:unstable` for development builds. Images target Linux AMD64 and ARM64.
 

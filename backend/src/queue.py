@@ -11,7 +11,7 @@ from .transcode import Transcode
 def recover() -> None:
     with Session(engine) as db:
         for item in db.exec(select(Task).where(Task.state == State.transcoding)):
-            if item.started and item.mtime_ns is not None:
+            if item.started:
                 for folder in work_dirs(item):
                     cleanup(folder)
             item.state = State.failed

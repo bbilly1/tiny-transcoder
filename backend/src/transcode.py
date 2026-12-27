@@ -88,7 +88,7 @@ class Transcode:
             raise ValueError("Source path changed")
         original = source.stat()
         if (original.st_size, original.st_mtime_ns) != (item.size, item.mtime_ns):
-            raise ValueError("Source changed or unverified. Remove and add it again.")
+            raise ValueError("Source changed. Remove and add it again.")
         dest = check_destination(source)
         cache, staging = work_dirs(item)
         with workspace(cache) as output, workspace(staging) as staged:

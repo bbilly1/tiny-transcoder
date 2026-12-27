@@ -4,7 +4,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 node_modules/
-app/static/dist/
 frontend/dist/
 .dev/
 *.db

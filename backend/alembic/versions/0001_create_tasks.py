@@ -1,22 +1,11 @@
-"""create tasks
-
-Revision ID: 1623d84dc520
-Revises:
-Create Date: 2026-12-27 17:09:27.248928
-
-"""
-
-from collections.abc import Sequence
+"""Create the queue."""
 
 import sqlalchemy as sa
 
 from alembic import op
 
-# revision identifiers, used by Alembic.
-revision: str = "1623d84dc520"
-down_revision: str | Sequence[str] | None = None
-branch_labels: str | Sequence[str] | None = None
-depends_on: str | Sequence[str] | None = None
+revision = "0001"
+down_revision = None
 
 
 def upgrade() -> None:
@@ -26,6 +15,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("path", sa.String(), nullable=False),
         sa.Column("size", sa.Integer(), nullable=False),
+        sa.Column("mtime_ns", sa.Integer(), nullable=False),
         sa.Column("duration", sa.Float(), nullable=False),
         sa.Column(
             "state",

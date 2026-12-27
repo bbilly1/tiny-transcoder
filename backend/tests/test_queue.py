@@ -15,7 +15,7 @@ def test_runner_is_exclusive_and_stops_before_next_item(monkeypatch):
     monkeypatch.setattr(queue, "engine", engine)
     with Session(engine) as db:
         for path in ["first.mkv", "second.mkv"]:
-            db.add(Task(path=path, size=1, duration=1))
+            db.add(Task(path=path, size=1, mtime_ns=1, duration=1))
         db.commit()
 
     async def wait_for_stop(self, item):
@@ -48,7 +48,9 @@ def test_clear_requires_explicit_scope(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "engine", engine)
     with Session(engine) as db:
         for state in (State.pending, State.completed):
-            db.add(Task(path=f"{state}.mkv", size=1, duration=1, state=state))
+            db.add(
+                Task(path=f"{state}.mkv", size=1, mtime_ns=1, duration=1, state=state)
+            )
         db.commit()
 
     app = FastAPI()
