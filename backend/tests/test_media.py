@@ -1,12 +1,14 @@
 import asyncio
 import errno
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from src import config
-from src.media import install
+from src.database import Task, now
+from src.media import inspect_media, install, probe, workspace
 from src.transcode import Transcode, command
 
 
@@ -35,11 +37,39 @@ def source(tmp_path, monkeypatch):
     return path
 
 
+def queued(path: Path) -> Task:
+    item = asyncio.run(probe(path))
+    item.id = 1
+    item.started = now()
+    return item
+
+
+def test_folder_skips_artwork_and_subfolders(source):
+    video = source.rename(source.with_suffix(".MP4"))
+    poster = video.with_name("poster.jpg")
+    poster.write_bytes(video.read_bytes())
+    (video.parent / "extras").mkdir()
+    (video.parent / "alias.mp4").symlink_to(video)
+    assert [i.path for i in asyncio.run(inspect_media("."))] == [str(video)]
+    assert asyncio.run(inspect_media("poster.jpg"))[0].path == str(poster)
+
+
+def test_changed_source_is_rejected_before_encoding(source):
+    item = queued(source)
+    original = source.read_bytes()
+    modified = source.stat().st_mtime_ns + 10_000_000_000
+    os.utime(source, ns=(modified, modified))
+    with pytest.raises(ValueError, match="Source changed"):
+        asyncio.run(Transcode().run(item))
+    assert source.read_bytes() == original
+    assert list(source.parent.iterdir()) == [source]
+
+
 def test_transcode_and_replace_twice(source):
     dest = source.with_suffix(".mkv")
     for path in [source, dest]:
         job = Transcode()
-        size = asyncio.run(job.run(str(path)))
+        size = asyncio.run(job.run(queued(path)))
         assert size == dest.stat().st_size > 0
         assert job.progress.seconds > 0
         assert list(source.parent.iterdir()) == [dest]
@@ -49,12 +79,12 @@ def test_failure_and_collision_leave_files_alone(source, monkeypatch):
     original = source.read_bytes()
     monkeypatch.setattr(config, "OPTIONS", {"c:v": "no-such-codec"})
     with pytest.raises(ValueError, match="no-such-codec"):
-        asyncio.run(Transcode().run(str(source)))
+        asyncio.run(Transcode().run(queued(source)))
     assert list(source.parent.iterdir()) == [source]
     dest = source.with_suffix(".mkv")
     dest.write_bytes(b"existing")
     with pytest.raises(FileExistsError):
-        asyncio.run(Transcode().run(str(source)))
+        asyncio.run(Transcode().run(queued(source)))
     assert dest.read_bytes() == b"existing"
     assert source.read_bytes() == original
 
@@ -70,8 +100,11 @@ def test_cancel_during_cross_mount_copy(source, monkeypatch):
         raise OSError(errno.EXDEV, "Different mount")
 
     monkeypatch.setattr(Path, "replace", cross_mount)
-    with pytest.raises(InterruptedError):
-        asyncio.run(install(source, output, source.stat(), cancelled))
+    with (
+        workspace(source.parent / "staging") as staged,
+        pytest.raises(InterruptedError),
+    ):
+        asyncio.run(install(source, output, staged, source.stat(), cancelled))
     assert source.read_bytes() == original
     assert set(source.parent.iterdir()) == {source, output}
 

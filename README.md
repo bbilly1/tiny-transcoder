@@ -35,7 +35,7 @@ The app has no authentication. Keep access limited to trusted users. Use one ins
 | `/media` | Writable root of your media collection |
 | `/cache` | Temporary FFmpeg output |
 
-Allow space for the output in both the cache and the source directory. When a rename between mounts is impossible, the app copies the complete result to the destination filesystem before replacing the source. Changing extensions uses a hard link within the destination directory to avoid overwriting a different file.
+Allow space for the output in both the cache and the source directory. When a rename between mounts is impossible, the app copies the complete result to the destination filesystem before replacing the source. Changing extensions requires hard links on the destination filesystem. The app checks support before encoding.
 
 ### Configuration
 
@@ -68,14 +68,14 @@ For NVIDIA hardware acceleration, configure [GPU access in Compose](https://docs
 
 ## Use the queue
 
-1. Select **+** to add a file or folder. Enter a relative path such as `Films/clip.mp4` or its absolute path inside the container, `/media/Films/clip.mp4`. Folder imports probe the files directly in that directory in name order. A duplicate or unreadable file rejects the batch.
+1. Select **+** to add a file or folder. Enter a relative path such as `Films/clip.mp4` or its absolute path inside the container, `/media/Films/clip.mp4`. Folder imports skip subfolders and symlinks and probe only common video extensions in name order. Add other formats individually. A duplicate, unreadable video or probe timeout (30 seconds per file) rejects the batch.
 2. Select **Play** to process pending items in order, or **Run** on one card to process only that file. **Pause** sets aside a pending item until you resume it. The progress bar refreshes every three seconds.
-3. A successful job replaces `clip.mp4` with `clip.mkv` or replaces an existing MKV in place. An unrelated `clip.mkv` blocks the conversion. Failed or interrupted jobs keep their original file. Check the error and use **Retry** when ready.
+3. A successful job replaces `clip.mp4` with `clip.mkv` or replaces an existing MKV in place. An unrelated `clip.mkv` blocks the conversion. Failed or interrupted jobs keep their original file. Check the error and use **Retry** when ready. If the source size or modification time has changed since you queued it, inspect the file and add it again after removing the old entry.
 4. Select **Delete** on a card or **×** to clear items by state or clear everything. Removing a running item cancels that transcode. Clearing the whole queue stops processing. Deleting a card leaves the media on disk.
 
 ## Upgrading
 
-The first start creates `/data/tiny-transcoder.db` with Alembic. The former `queue.db` stays untouched and its records are not imported. Finish any old queue you still need before switching images.
+The first start creates `/data/tiny-transcoder.db` with Alembic. The former `queue.db` stays untouched and its records are not imported. If you used a development build before source timestamps were recorded, remove and re-add unverified items before processing. Finish any old queue you still need before switching images.
 
 Use `:latest` for a published release, its exact tag for a specific version, or `:unstable` for development builds. Images target Linux AMD64 and ARM64.
 

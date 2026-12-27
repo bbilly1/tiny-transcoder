@@ -4,12 +4,16 @@ from pathlib import Path
 from sqlmodel import Session, col, select
 
 from .database import State, Task, engine, now
+from .media import cleanup, work_dirs
 from .transcode import Transcode
 
 
 def recover() -> None:
     with Session(engine) as db:
         for item in db.exec(select(Task).where(Task.state == State.transcoding)):
+            if item.started and item.mtime_ns is not None:
+                for folder in work_dirs(item):
+                    cleanup(folder)
             item.state = State.failed
             item.error = "Interrupted by restart"
             item.finished = now()
@@ -43,7 +47,7 @@ async def process_item(item: Task, job: Transcode) -> None:
             with Session(engine) as db:
                 if db.exec(select(Task).where(Task.path == dest)).first():
                     raise ValueError("Output already in queue")
-        item.output_size = await job.run(item.path)
+        item.output_size = await job.run(item)
         item.state = State.completed
         item.path = dest
     except Exception as exc:

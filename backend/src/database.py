@@ -28,6 +28,7 @@ class Task(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     path: str = Field(unique=True)
     size: int
+    mtime_ns: int | None = Field(default=None, exclude=True)
     duration: float
     state: State = State.pending
     added: datetime = Field(default_factory=now)

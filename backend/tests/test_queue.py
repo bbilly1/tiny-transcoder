@@ -3,8 +3,9 @@ import asyncio
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from src import queue
+from src import config, queue
 from src.database import State, Task
+from src.media import work_dirs
 from src.transcode import Transcode
 
 
@@ -17,7 +18,7 @@ def test_runner_is_exclusive_and_stops_before_next_item(monkeypatch):
             db.add(Task(path=path, size=1, duration=1))
         db.commit()
 
-    async def wait_for_stop(self, path):
+    async def wait_for_stop(self, item):
         await self.cancelled.wait()
         raise InterruptedError("Cancelled")
 
@@ -61,3 +62,33 @@ def test_clear_requires_explicit_scope(tmp_path, monkeypatch):
         assert [i["state"] for i in client.get(url).json()["items"]] == ["pending"]
         assert client.delete(url + "?state=all").status_code == 204
         assert client.get(url).json()["items"] == []
+
+
+def test_restart_cleans_only_the_interrupted_jobs_files(tmp_path, monkeypatch):
+    engine = create_engine("sqlite://")
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(queue, "engine", engine)
+    monkeypatch.setattr(config, "CACHE", tmp_path)
+    monkeypatch.setattr(config, "MEDIA", tmp_path)
+    source = tmp_path / "clip.mkv"
+    source.write_bytes(b"original")
+    with Session(engine) as db:
+        db.add(Task(path=str(source), mtime_ns=1, size=8, duration=1))
+        db.commit()
+    item = queue.claim(None)
+    assert item
+    cache, staging = work_dirs(item)
+    for folder in (cache, staging):
+        folder.mkdir()
+        (folder / "output.mkv").write_bytes(b"partial")
+    unrelated = tmp_path / ".tiny-transcoder-other-cache"
+    unrelated.mkdir()
+    (unrelated / "output.mkv").write_bytes(b"other")
+
+    queue.recover()
+
+    assert not cache.exists() and not staging.exists()
+    assert source.read_bytes() == b"original"
+    assert (unrelated / "output.mkv").read_bytes() == b"other"
+    with Session(engine) as db:
+        assert db.exec(select(Task.state)).one() == State.failed

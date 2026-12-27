@@ -4,7 +4,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import config
-from .media import check_destination, install, media_path
+from .database import Task
+from .media import (
+    check_destination,
+    check_links,
+    install,
+    media_path,
+    work_dirs,
+    workspace,
+)
 
 
 @dataclass
@@ -74,18 +82,22 @@ class Transcode:
         if self.process:
             await stop(self.process)
 
-    async def run(self, path: str) -> int:
-        source = media_path(path)
-        if str(source) != path or not source.is_file():
+    async def run(self, item: Task) -> int:
+        source = media_path(item.path)
+        if str(source) != item.path or not source.is_file():
             raise ValueError("Source path changed")
-        check_destination(source)
         original = source.stat()
-        with tempfile.TemporaryDirectory(dir=config.CACHE, prefix="tiny-") as folder:
-            output = Path(folder) / "output.mkv"
+        if (original.st_size, original.st_mtime_ns) != (item.size, item.mtime_ns):
+            raise ValueError("Source changed or unverified. Remove and add it again.")
+        dest = check_destination(source)
+        cache, staging = work_dirs(item)
+        with workspace(cache) as output, workspace(staging) as staged:
+            if dest != source:
+                check_links(staged)
             await self.encode(source, output)
             if self.cancelled.is_set():
                 raise InterruptedError("Cancelled")
-            return await install(source, output, original, self.cancelled)
+            return await install(source, output, staged, original, self.cancelled)
 
     async def encode(self, source: Path, output: Path) -> None:
         with tempfile.TemporaryFile() as errors:
