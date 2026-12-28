@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Tiny Transcoder",
+  "short_name": "Transcoder",
+  "description": "Queue videos and track FFmpeg transcodes one file at a time.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#414042",
+  "theme_color": "#414042",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

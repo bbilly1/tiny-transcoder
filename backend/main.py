@@ -2,7 +2,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.api import router, runner
@@ -28,14 +27,14 @@ app.include_router(router)
 
 if DIST.is_dir():
 
-    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
-    async def index() -> FileResponse:
-        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
-
-    class Assets(StaticFiles):
+    class Frontend(StaticFiles):
         async def get_response(self, path, scope):
             response = await super().get_response(path, scope)
-            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable"
+                if path.startswith("assets/")
+                else "no-cache"
+            )
             return response
 
-    app.mount("/assets", Assets(directory=DIST / "assets"))
+    app.mount("/", Frontend(directory=DIST, html=True))
