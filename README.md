@@ -22,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      TT_FFMPEG: '{"c:v": "libx265", "crf": 23, "preset": "slow", "vf": "scale=-1:1080"}'
+      TT_FFMPEG: '{"c:v": "libx265", "crf": 23, "preset": "slow", "vf": "scale=-2:1080"}'
 ```
 
 The app has no authentication. Keep access limited to trusted users. Use one instance per queue.
@@ -48,7 +48,7 @@ Allow space for the output in both the cache and the source directory. When a re
 | `TT_CACHE` | `/cache` | Temporary output directory |
 | `TT_MEDIA` | `/media` | Media root, useful for local development |
 
-Write option names without the leading dash. The example above passes `-c:v libx265 -crf 23 -preset slow -vf scale=-1:1080` after the input. Use a JSON array to repeat an option, for example `"map": ["0:v", "0:a?"]`, or `null` for a flag such as `"an": null`.
+Write option names without the leading dash. The example above passes `-c:v libx265 -crf 23 -preset slow -vf scale=-2:1080` after the input. The `-2` tells FFmpeg to preserve the aspect ratio and round the width to an even number. Use a JSON array to repeat an option, for example `"map": ["0:v", "0:a?"]`, or `null` for a flag such as `"an": null`.
 
 For NVIDIA hardware acceleration, configure [GPU access in Compose](https://docs.docker.com/compose/gpu-support/). Replace the service's environment block and add the device reservation below. Choose settings supported by your GPU and drivers.
 
