@@ -1,6 +1,13 @@
 import { useState } from "react";
 import type { Item, Update } from "../api";
-import { duration, filename, size, time } from "../format";
+import {
+  duration,
+  filename,
+  itemState,
+  processingSeconds,
+  size,
+  time,
+} from "../format";
 
 const colors = {
   pending: "border-olive",
@@ -26,10 +33,7 @@ export function QueueItem({
     item.output_size !== null && item.size
       ? 100 * (item.output_size / item.size - 1)
       : null;
-  const state =
-    item.state === "transcoding" && item.id !== activeId
-      ? "interrupted"
-      : item.state;
+  const state = itemState(item, activeId);
   const error =
     state === "interrupted"
       ? "Could not save the result. Check the source and output before retrying."
@@ -68,10 +72,7 @@ export function QueueItem({
           {item.finished && (
             <>
               {" "}
-              – {time(item.finished)} |{" "}
-              {duration(
-                (Date.parse(item.finished) - Date.parse(item.started)) / 1000,
-              )}
+              – {time(item.finished)} | {duration(processingSeconds(item))}
             </>
           )}
         </p>

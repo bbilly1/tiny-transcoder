@@ -1,3 +1,17 @@
+import type { Item } from "./api";
+
+export function itemState(item: Item, activeId: number | undefined) {
+  return item.state === "transcoding" && item.id !== activeId
+    ? "interrupted"
+    : item.state;
+}
+
+export function processingSeconds(item: Item) {
+  return item.started && item.finished
+    ? (Date.parse(item.finished) - Date.parse(item.started)) / 1000
+    : 0;
+}
+
 export function size(bytes: number) {
   const unit = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : 1;
   return `${(bytes / 1024 ** unit).toFixed(2)} ${["", "KB", "MB", "GB"][unit]}`;

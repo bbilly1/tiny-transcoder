@@ -2,6 +2,7 @@ import { useQueue } from "./api";
 import { Controls } from "./components/Controls";
 import { ProgressBar } from "./components/ProgressBar";
 import { QueueItem } from "./components/QueueItem";
+import { QueueSummary } from "./components/QueueSummary";
 import banner from "./img/tt-banner.png";
 
 export default function App() {
@@ -27,21 +28,26 @@ export default function App() {
             receivedAt={queue.receivedAt}
           />
         )}
-        <h1 className="mb-3 text-center text-4xl font-bold sm:text-left">
-          Queue
-        </h1>
+        <h1 className="mb-3 text-center text-4xl font-bold">Queue</h1>
         <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
-          <Controls
-            items={items}
-            running={!!active}
-            continuous={!!queue?.continuous}
-            update={update}
-          />
-          {error && (
-            <p role="alert" className="mt-4 text-signal wrap-anywhere">
-              {error}
-            </p>
-          )}
+          <div className="grid items-center gap-4 xl:grid-cols-2">
+            <div>
+              <Controls
+                items={items}
+                running={!!active}
+                continuous={!!queue?.continuous}
+                update={update}
+              />
+              {error && (
+                <p role="alert" className="mt-4 text-signal wrap-anywhere">
+                  {error}
+                </p>
+              )}
+            </div>
+            {items.length > 0 && (
+              <QueueSummary items={items} activeId={active?.id} />
+            )}
+          </div>
           {queue && !items.length && (
             <p className="mt-6 text-center text-signal sm:text-left">
               Queue empty
