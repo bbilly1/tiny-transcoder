@@ -20,7 +20,7 @@ function Icon({
 }) {
   return (
     <button
-      className="size-12"
+      className="size-12 shrink-0"
       title={label}
       aria-label={label}
       aria-expanded={expanded}
@@ -52,46 +52,16 @@ export function Controls({
   const [filter, setFilter] = useState("all");
 
   return (
-    <>
-      <div className="flex justify-center sm:justify-start">
-        <Icon
-          label="Add to queue"
-          icon={add}
-          expanded={panel === "add"}
-          onClick={() => setPanel(panel === "add" ? null : "add")}
-        />
-        {!running && items.some((item) => item.state === "pending") && (
-          <Icon
-            label="Start queue"
-            icon={play}
-            onClick={() => update("/start", "POST")}
-          />
-        )}
-        {running && (
-          <Icon
-            label={
-              continuous
-                ? "Pause queue after current transcode"
-                : "Stopping after current transcode"
-            }
-            icon={pause}
-            disabled={!continuous}
-            onClick={() => update("/pause", "POST")}
-          />
-        )}
-        {items.length > 0 && (
-          <Icon
-            label="Delete queue"
-            icon={remove}
-            disabled={adding}
-            expanded={panel === "delete"}
-            onClick={() => setPanel(panel === "delete" ? null : "delete")}
-          />
-        )}
-      </div>
+    <div className="flex min-h-30 flex-wrap content-start items-center justify-center gap-y-4 sm:min-h-18 sm:flex-nowrap sm:justify-start">
+      <Icon
+        label="Add to queue"
+        icon={add}
+        expanded={panel === "add"}
+        onClick={() => setPanel(panel === "add" ? null : "add")}
+      />
       {panel === "add" && (
         <form
-          className="mt-4 flex max-w-2xl gap-2"
+          className="order-last flex w-full max-w-2xl min-w-0 gap-2 sm:order-none sm:mx-3 sm:flex-1"
           onSubmit={async (event) => {
             event.preventDefault();
             setAdding(true);
@@ -100,7 +70,7 @@ export function Controls({
           }}
         >
           <input
-            className="min-w-0 flex-1 border border-olive bg-panel p-3 placeholder:text-white/80"
+            className="h-12 min-w-0 flex-1 border border-olive bg-panel p-3 placeholder:text-white/80"
             aria-label="File or folder path"
             placeholder="Path to folder or file…"
             disabled={adding}
@@ -113,8 +83,36 @@ export function Controls({
           </button>
         </form>
       )}
+      {!running && items.some((item) => item.state === "pending") && (
+        <Icon
+          label="Start queue"
+          icon={play}
+          onClick={() => update("/start", "POST")}
+        />
+      )}
+      {running && (
+        <Icon
+          label={
+            continuous
+              ? "Pause queue after current transcode"
+              : "Stopping after current transcode"
+          }
+          icon={pause}
+          disabled={!continuous}
+          onClick={() => update("/pause", "POST")}
+        />
+      )}
+      {items.length > 0 && (
+        <Icon
+          label="Delete queue"
+          icon={remove}
+          disabled={adding}
+          expanded={panel === "delete"}
+          onClick={() => setPanel(panel === "delete" ? null : "delete")}
+        />
+      )}
       {panel === "delete" && items.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex min-h-12 w-full gap-2 sm:ml-3 sm:w-auto">
           <select
             className="bg-panel p-2"
             aria-label="Items to delete"
@@ -139,6 +137,6 @@ export function Controls({
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }

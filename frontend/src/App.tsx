@@ -28,9 +28,9 @@ export default function App() {
             receivedAt={queue.receivedAt}
           />
         )}
-        <h1 className="mb-3 text-center text-4xl font-bold">Queue</h1>
+        <h1 className="sr-only">Queue</h1>
         <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
-          <div className="grid items-center gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-center gap-4 xl:grid-cols-2">
             <div>
               <Controls
                 items={items}
@@ -53,7 +53,7 @@ export default function App() {
               Queue empty
             </p>
           )}
-          <div className="mt-4 grid gap-4 md:grid-cols-2 min-[68.75rem]:grid-cols-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2 min-[68.75rem]:grid-cols-3">
             {items.map((item) => (
               <QueueItem
                 key={item.id}
