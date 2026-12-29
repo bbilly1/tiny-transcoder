@@ -31,7 +31,12 @@ export default function App() {
           Queue
         </h1>
         <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
-          <Controls items={items} running={!!active} update={update} />
+          <Controls
+            items={items}
+            running={!!active}
+            continuous={!!queue?.continuous}
+            update={update}
+          />
           {error && (
             <p role="alert" className="mt-4 text-signal wrap-anywhere">
               {error}

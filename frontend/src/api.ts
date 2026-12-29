@@ -24,6 +24,7 @@ export interface Progress {
 interface Queue {
   items: Item[];
   progress: Progress | null;
+  continuous: boolean;
 }
 
 export type Update = (

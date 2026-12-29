@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from src import config, queue
+from src import api, config, queue
 from src.database import State, Task
 from src.media import work_dirs
 from src.transcode import Transcode
@@ -43,6 +43,30 @@ def test_runner_is_exclusive_and_stops_before_next_item(queued_pair, monkeypatch
         assert list(db.exec(select(Task.state))) == [State.failed, State.pending]
 
 
+def test_pause_finishes_current_and_leaves_next_pending(queued_pair, monkeypatch):
+    async def encode(self):
+        assert not self.cancelled.is_set()
+        return 1
+
+    monkeypatch.setattr(Transcode, "run", encode)
+    monkeypatch.setattr(api, "engine", queued_pair)
+    monkeypatch.setattr(api, "runner", queue.Runner())
+
+    async def run():
+        await api.run_queue()
+        assert (await api.snapshot()).continuous
+        await api.pause_queue()
+        view = await api.snapshot()
+        assert view.progress and view.progress.id == 1
+        assert not view.continuous
+        assert api.runner.worker
+        await api.runner.worker
+
+    asyncio.run(run())
+    with Session(queued_pair) as db:
+        assert list(db.exec(select(Task.state))) == [State.completed, State.pending]
+
+
 def test_failed_completion_write_stops_queue_and_allows_restart(
     queued_pair, monkeypatch
 ):
@@ -78,8 +102,6 @@ def test_failed_completion_write_stops_queue_and_allows_restart(
 def test_clear_requires_explicit_scope(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-
-    from src import api
 
     engine = create_engine(f"sqlite:///{tmp_path}/queue.db")
     SQLModel.metadata.create_all(engine)

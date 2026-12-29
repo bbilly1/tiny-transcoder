@@ -94,6 +94,7 @@ class Runner:
             except SQLAlchemyError:
                 logging.exception("Queue recovery failed. Will retry on next start.")
         finally:
+            self.continuous = False
             self.current = None
             self.worker = None
 

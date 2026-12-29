@@ -34,6 +34,7 @@ class Action(BaseModel):
 class QueueView(BaseModel):
     items: list[Task]
     progress: Progress | None
+    continuous: bool
 
 
 @router.get("/queue")
@@ -43,6 +44,7 @@ async def snapshot() -> QueueView:
         return QueueView(
             items=sorted(items, key=lambda item: DISPLAY_ORDER.index(item.state)),
             progress=runner.current.progress if runner.current else None,
+            continuous=runner.continuous,
         )
 
 
@@ -75,6 +77,13 @@ def start(item_id: int | None = None) -> None:
 async def run_queue() -> None:
     async with runner.lock:
         start()
+
+
+@router.post("/queue/pause", status_code=204)
+async def pause_queue() -> None:
+    """Finish the current transcode without claiming another item."""
+    async with runner.lock:
+        runner.continuous = False
 
 
 @router.post("/queue/{item_id}", status_code=204)

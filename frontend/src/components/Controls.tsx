@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Item, Update } from "../api";
 import add from "../img/tt-icon-add.svg";
+import pause from "../img/tt-icon-pause.svg";
 import play from "../img/tt-icon-play.svg";
 import remove from "../img/tt-icon-delete.svg";
 
@@ -37,10 +38,12 @@ function Icon({
 export function Controls({
   items,
   running,
+  continuous,
   update,
 }: {
   items: Item[];
   running: boolean;
+  continuous: boolean;
   update: Update;
 }) {
   const [panel, setPanel] = useState<"add" | "delete" | null>(null);
@@ -62,6 +65,18 @@ export function Controls({
             label="Start queue"
             icon={play}
             onClick={() => update("/start", "POST")}
+          />
+        )}
+        {running && (
+          <Icon
+            label={
+              continuous
+                ? "Pause queue after current transcode"
+                : "Stopping after current transcode"
+            }
+            icon={pause}
+            disabled={!continuous}
+            onClick={() => update("/pause", "POST")}
           />
         )}
         {items.length > 0 && (
